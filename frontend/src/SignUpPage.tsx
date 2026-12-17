@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Button, Card, Badge, BrandLogo } from "./components/common";
+import { BrandLogo } from "./components/common";
+import { useAuth } from "./context/AuthContext";
 
 function EyeOpenIcon() {
   return (
@@ -42,15 +43,15 @@ function EyeClosedIcon() {
 
 function SkillMetricRow({ label, score }: { label: string; score: number }) {
   return (
-    <div className="flex items-center justify-between gap-3 text-[12px]">
-      <span className="text-[#69766F] font-medium w-28 truncate">{label}</span>
-      <div className="flex-1 h-1.5 bg-[#DCE5DF] rounded-full overflow-hidden">
+    <div className="flex items-center justify-between gap-3 text-[12.5px]">
+      <span className="text-[#5f6f67] font-medium w-32 truncate">{label}</span>
+      <div className="flex-1 h-2 bg-[#e5f1ea] rounded-full overflow-hidden">
         <div
-          className="h-full rounded-full bg-[#276749]"
+          className="h-full rounded-full bg-[#1f855c]"
           style={{ width: `${score}%` }}
         />
       </div>
-      <span className="font-semibold text-[#276749] w-8 text-right font-mono">
+      <span className="font-bold text-[#176b4b] w-9 text-right font-mono tabular-nums">
         {score}%
       </span>
     </div>
@@ -66,6 +67,7 @@ export default function SignUpPage({
   onBack,
   onLogin,
 }: SignUpPageProps) {
+  const { register } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [name, setName] = useState("");
@@ -75,131 +77,193 @@ export default function SignUpPage({
   const [agreeTerms, setAgreeTerms] = useState(true);
 
   const [formError, setFormError] = useState<string | null>(null);
-  const [demoNotice, setDemoNotice] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [confirmPasswordError, setConfirmPasswordError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleSubmit(e: React.FormEvent) {
+  const validateName = (value: string): string | null => {
+    if (!value.trim()) return "Vui lòng nhập họ và tên.";
+    return null;
+  };
+
+  const validateEmail = (value: string): string | null => {
+    const trimmed = value.trim();
+    if (!trimmed) return "Vui lòng nhập địa chỉ email.";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      return "Địa chỉ email không đúng định dạng.";
+    }
+    return null;
+  };
+
+  const validatePassword = (value: string): string | null => {
+    if (!value) return "Vui lòng nhập mật khẩu.";
+    if (value.length < 8) return "Mật khẩu phải có độ dài tối thiểu 8 ký tự.";
+    return null;
+  };
+
+  const validateConfirmPassword = (value: string, passValue: string): string | null => {
+    if (!value) return "Vui lòng xác nhận mật khẩu.";
+    if (value !== passValue) return "Mật khẩu xác nhận không khớp.";
+    return null;
+  };
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
-    setDemoNotice(null);
+    setSuccessMessage(null);
 
-    // Validation
-    if (!name.trim()) {
-      setFormError("Vui lòng nhập họ và tên.");
+    const nextNameError = validateName(name);
+    const nextEmailError = validateEmail(email);
+    const nextPasswordError = validatePassword(password);
+    const nextConfirmError = validateConfirmPassword(confirmPassword, password);
+
+    setNameError(nextNameError);
+    setEmailError(nextEmailError);
+    setPasswordError(nextPasswordError);
+    setConfirmPasswordError(nextConfirmError);
+
+    if (nextNameError || nextEmailError || nextPasswordError || nextConfirmError) {
       return;
     }
-    if (!email.trim() || !email.includes("@")) {
-      setFormError("Vui lòng nhập địa chỉ email hợp lệ.");
-      return;
-    }
-    if (password.length < 8) {
-      setFormError("Mật khẩu phải có độ dài tối thiểu 8 ký tự.");
-      return;
-    }
-    if (password !== confirmPassword) {
-      setFormError("Mật khẩu xác nhận không khớp.");
-      return;
-    }
+
     if (!agreeTerms) {
       setFormError("Vui lòng đồng ý với Điều khoản sử dụng.");
       return;
     }
 
-    // Do NOT automatically grant a session!
-    setDemoNotice(
-      "Chức năng đăng ký tài khoản mới chưa khả dụng ở bản Demo Frontend (chờ kết nối Backend). Vui lòng quay lại màn hình Đăng nhập để sử dụng các tài khoản demo được cấp sẵn."
-    );
+    setIsSubmitting(true);
+    const result = await register(email.trim(), password, name.trim());
+    setIsSubmitting(false);
+
+    if (result.success) {
+      setSuccessMessage("Đăng ký tài khoản thành công! Bạn có thể chuyển sang đăng nhập ngay bây giờ.");
+    } else {
+      setFormError(result.message || "Đăng ký không thành công. Vui lòng thử lại.");
+    }
   }
 
   return (
-    <div className="min-h-screen flex bg-[#F5F7F6] font-[Inter,sans-serif] text-[#24312B]">
-      {/* LEFT COLUMN — Brand Presentation */}
-      <div className="hidden lg:flex lg:w-1/2 relative bg-white border-r border-[#DCE5DF] flex-col items-center justify-center p-12 overflow-hidden">
-        <div className="relative z-10 max-w-[420px] w-full flex flex-col gap-8">
+    <div
+      className="min-h-screen flex font-[Inter,sans-serif] text-[#172b25]"
+      style={{
+        background:
+          "radial-gradient(ellipse at 80% 0%, #e7f7ee 0%, #f5faf7 45%, #f4faf6 100%)",
+      }}
+    >
+      {/* LEFT COLUMN — Brand Presentation (Pastel Mint) */}
+      <div
+        className="hidden lg:flex lg:w-1/2 relative border-r border-[#dcefe4] flex-col items-center justify-center p-12 overflow-hidden"
+        style={{
+          background:
+            "radial-gradient(ellipse at 25% 20%, #dff5e9 0%, #f2fbf6 55%, #e8f7ef 100%)",
+        }}
+      >
+        {/* Decorative Pastel Waves & Sparkles */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          <svg viewBox="0 0 720 900" className="w-full h-full opacity-80" preserveAspectRatio="none">
+            <path d="M0,180 C180,80 420,240 720,110 L720,0 L0,0 Z" fill="#d5f0e1" opacity="0.65" />
+            <path d="M0,700 C240,600 480,780 720,650 L720,900 L0,900 Z" fill="#d5f0e1" opacity="0.7" />
+            <circle cx="560" cy="260" r="140" fill="#ccebd9" opacity="0.4" />
+          </svg>
+          <span className="absolute top-16 right-20 text-[#6fc59e] text-[18px] opacity-75">✦</span>
+          <span className="absolute top-28 right-32 text-[#6fc59e] text-[12px] opacity-60">✦</span>
+        </div>
+
+        <div className="relative z-10 max-w-[430px] w-full flex flex-col gap-7">
           {/* Logo */}
           <button
+            type="button"
             onClick={onBack}
             className="inline-flex items-center group self-start transition-opacity hover:opacity-85"
             aria-label="Về trang chủ"
           >
-            <BrandLogo height={38} className="h-[38px] w-auto max-w-[160px]" />
+            <BrandLogo height={72} className="h-16 sm:h-[72px] w-auto max-w-[260px]" />
           </button>
 
           {/* Value Prop */}
           <div className="space-y-3">
-            <h2 className="text-[34px] font-bold leading-[1.2] tracking-tight text-[#24312B]">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#e3f4eb] border border-[#cdebd9] text-[#176b4b] text-[12px] font-semibold">
+              <span>✦</span>
+              <span>AI Multimodal Presentation Coach</span>
+            </div>
+            <h2 className="text-[34px] font-extrabold leading-[1.2] tracking-tight text-[#172b25]">
               Bắt đầu hành trình thuyết trình{" "}
-              <span className="text-[#276749]">tự tin &amp; chuyên nghiệp</span>
+              <span className="text-[#176b4b]">tự tin &amp; chuyên nghiệp</span>
             </h2>
-            <p className="text-[14.5px] text-[#69766F] leading-relaxed">
+            <p className="text-[14.5px] text-[#5f6f67] leading-relaxed">
               Hệ thống huấn luyện thông minh giúp bạn tự động đánh giá từng phiên
               thuyết trình, chỉ ra điểm mạnh và lộ trình cải thiện cá nhân.
             </p>
           </div>
 
-          {/* Clean Radar / Skill Preview Card */}
-          <Card className="p-5 space-y-4 border-[#DCE5DF] bg-[#F5F7F6]/50">
-            <div className="flex items-center justify-between">
+          {/* Clean Skill Preview Card */}
+          <div className="rounded-[20px] p-5 space-y-4 border border-[#dcefe4] bg-white/95">
+            <div className="flex items-center justify-between gap-2">
               <div>
-                <p className="text-[13px] font-bold text-[#24312B]">
+                <p className="text-[14px] font-bold text-[#172b25]">
                   Đánh giá 5 kỹ năng thuyết trình cốt lõi
                 </p>
-                <p className="text-[11px] text-[#69766F] mt-0.5">
+                <p className="text-[12px] text-[#68766f] mt-0.5">
                   Tự động cập nhật sau mỗi phiên luyện tập
                 </p>
               </div>
-              <Badge variant="primary">AI Analysis</Badge>
+              <span className="px-2.5 py-0.5 rounded-full bg-[#dff3e8] text-[#176b4b] text-[11.5px] font-semibold whitespace-nowrap">
+                AI Analysis
+              </span>
             </div>
-            <div className="space-y-2.5 pt-1 border-t border-[#DCE5DF]">
+            <div className="space-y-2.5 pt-2 border-t border-[#e5eee9]">
               <SkillMetricRow label="Giao tiếp mắt" score={85} />
               <SkillMetricRow label="Tốc độ nói" score={72} />
               <SkillMetricRow label="Ngôn ngữ cơ thể" score={68} />
               <SkillMetricRow label="Độ rõ âm sắc" score={90} />
               <SkillMetricRow label="Hạn chế từ đệm" score={75} />
             </div>
-          </Card>
+          </div>
         </div>
       </div>
 
       {/* RIGHT COLUMN — Registration Form */}
-      <div className="w-full lg:w-1/2 flex flex-col items-center justify-center px-6 sm:px-12 lg:px-16 xl:px-24 py-12">
-        <div className="w-full max-w-[400px] space-y-6">
+      <div className="w-full lg:w-1/2 flex flex-col items-center justify-center px-5 sm:px-10 py-10">
+        <div className="w-full max-w-[440px] bg-white border border-[#e5eee9] rounded-[24px] p-7 sm:p-8 space-y-5">
           {/* Logo for mobile */}
           <button
+            type="button"
             onClick={onBack}
             className="lg:hidden inline-flex items-center self-start"
             aria-label="Về trang chủ"
           >
-            <BrandLogo height={34} className="h-[34px] w-auto max-w-[145px]" />
+            <BrandLogo height={56} className="h-14 w-auto max-w-[220px]" />
           </button>
 
           {/* Headline */}
           <div className="space-y-1">
-            <h1 className="text-[28px] font-bold text-[#24312B] tracking-tight">
+            <h1 className="text-[26px] font-bold text-[#172b25] tracking-tight">
               Tạo tài khoản mới
             </h1>
-            <p className="text-[13.5px] text-[#69766F]">
+            <p className="text-[13.5px] text-[#68766f]">
               Đăng ký để bắt đầu trải nghiệm AI Huấn luyện viên thuyết trình.
             </p>
           </div>
 
-          {/* Demo notice banner */}
-          {demoNotice && (
-            <div className="p-4 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] text-[13px] space-y-3 animate-fade-in">
+          {/* Success message banner */}
+          {successMessage && (
+            <div className="p-4 rounded-xl bg-[#e3f4eb] border border-[#cdebd9] text-[#176b4b] text-[13px] space-y-3 animate-fade-in">
               <div className="flex items-start gap-2.5">
-                <svg className="w-5 h-5 flex-shrink-0 text-[#2563EB] mt-0.5" viewBox="0 0 20 20" fill="currentColor">
-                  <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
+                <svg className="w-5 h-5 flex-shrink-0 text-[#176b4b] mt-0.5" viewBox="0 0 20 20" fill="currentColor">
+                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clipRule="evenodd" />
                 </svg>
-                <div className="leading-relaxed font-medium">{demoNotice}</div>
+                <div className="leading-relaxed font-medium">{successMessage}</div>
               </div>
-              <Button
+              <button
                 type="button"
-                variant="primary"
-                size="sm"
-                className="w-full justify-center"
                 onClick={onLogin}
+                className="w-full h-9 rounded-xl bg-[#176b4b] hover:bg-[#14583e] text-white text-[13px] font-semibold transition-colors"
               >
-                Đến trang Đăng nhập Demo
-              </Button>
+                Đến trang Đăng nhập
+              </button>
             </div>
           )}
 
@@ -214,13 +278,10 @@ export default function SignUpPage({
           )}
 
           {/* Form */}
-          <form className="space-y-4" onSubmit={handleSubmit}>
+          <form className="space-y-4" onSubmit={handleSubmit} noValidate>
             {/* Full Name */}
             <div className="space-y-1.5">
-              <label
-                className="block text-[12px] font-semibold text-[#24312B]"
-                htmlFor="name"
-              >
+              <label className="block text-[12.5px] font-semibold text-[#172b25]" htmlFor="name">
                 Họ và tên
               </label>
               <input
@@ -229,20 +290,24 @@ export default function SignUpPage({
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value);
+                  if (nameError) setNameError(null);
                   if (formError) setFormError(null);
                 }}
-                required
-                placeholder="Nguyễn Văn A"
-                className="w-full h-11 px-3.5 text-[13.5px] font-medium text-[#24312B] bg-white rounded-xl border border-[#DCE5DF] outline-none focus:border-[#276749] focus:ring-1 focus:ring-[#276749] transition-all"
+                onBlur={() => setNameError(validateName(name))}
+                className={`w-full h-11 px-3.5 text-[13.5px] font-medium text-[#172b25] bg-[#f5faf7] focus:bg-white rounded-xl border outline-none transition-all ${
+                  nameError
+                    ? "border-[#DC2626] focus:border-[#DC2626] focus:ring-1 focus:ring-[#DC2626]"
+                    : "border-[#dcefe4] focus:border-[#176b4b] focus:ring-1 focus:ring-[#176b4b]"
+                }`}
               />
+              {nameError && (
+                <p className="text-[12px] font-medium text-[#DC2626]">{nameError}</p>
+              )}
             </div>
 
             {/* Email */}
             <div className="space-y-1.5">
-              <label
-                className="block text-[12px] font-semibold text-[#24312B]"
-                htmlFor="email"
-              >
+              <label className="block text-[12.5px] font-semibold text-[#172b25]" htmlFor="email">
                 Địa chỉ Email
               </label>
               <input
@@ -251,20 +316,24 @@ export default function SignUpPage({
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
+                  if (emailError) setEmailError(null);
                   if (formError) setFormError(null);
                 }}
-                required
-                placeholder="student@university.edu.vn"
-                className="w-full h-11 px-3.5 text-[13.5px] font-medium text-[#24312B] bg-white rounded-xl border border-[#DCE5DF] outline-none focus:border-[#276749] focus:ring-1 focus:ring-[#276749] transition-all"
+                onBlur={() => setEmailError(validateEmail(email))}
+                className={`w-full h-11 px-3.5 text-[13.5px] font-medium text-[#172b25] bg-[#f5faf7] focus:bg-white rounded-xl border outline-none transition-all ${
+                  emailError
+                    ? "border-[#DC2626] focus:border-[#DC2626] focus:ring-1 focus:ring-[#DC2626]"
+                    : "border-[#dcefe4] focus:border-[#176b4b] focus:ring-1 focus:ring-[#176b4b]"
+                }`}
               />
+              {emailError && (
+                <p className="text-[12px] font-medium text-[#DC2626]">{emailError}</p>
+              )}
             </div>
 
             {/* Password */}
             <div className="space-y-1.5">
-              <label
-                className="block text-[12px] font-semibold text-[#24312B]"
-                htmlFor="password"
-              >
+              <label className="block text-[12.5px] font-semibold text-[#172b25]" htmlFor="password">
                 Mật khẩu
               </label>
               <div className="relative flex items-center">
@@ -274,27 +343,35 @@ export default function SignUpPage({
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
+                    if (passwordError) setPasswordError(null);
+                    if (confirmPasswordError) setConfirmPasswordError(null);
                     if (formError) setFormError(null);
                   }}
-                  required
-                  placeholder="Tối thiểu 8 ký tự"
-                  className="w-full h-11 px-3.5 pr-11 text-[13.5px] font-medium text-[#24312B] bg-white rounded-xl border border-[#DCE5DF] outline-none focus:border-[#276749] focus:ring-1 focus:ring-[#276749] transition-all"
+                  onBlur={() => setPasswordError(validatePassword(password))}
+                  className={`w-full h-11 px-3.5 pr-11 text-[13.5px] font-medium text-[#172b25] bg-[#f5faf7] focus:bg-white rounded-xl border outline-none transition-all ${
+                    passwordError
+                      ? "border-[#DC2626] focus:border-[#DC2626] focus:ring-1 focus:ring-[#DC2626]"
+                      : "border-[#dcefe4] focus:border-[#176b4b] focus:ring-1 focus:ring-[#176b4b]"
+                  }`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 p-1 text-[#69766F] hover:text-[#24312B] transition-colors"
+                  className="absolute right-3.5 p-1 text-[#68766f] hover:text-[#172b25] transition-colors"
                   aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                 >
                   {showPassword ? <EyeClosedIcon /> : <EyeOpenIcon />}
                 </button>
               </div>
+              {passwordError && (
+                <p className="text-[12px] font-medium text-[#DC2626]">{passwordError}</p>
+              )}
             </div>
 
             {/* Confirm Password */}
             <div className="space-y-1.5">
               <label
-                className="block text-[12px] font-semibold text-[#24312B]"
+                className="block text-[12.5px] font-semibold text-[#172b25]"
                 htmlFor="confirmPassword"
               >
                 Xác nhận mật khẩu
@@ -306,21 +383,32 @@ export default function SignUpPage({
                   value={confirmPassword}
                   onChange={(e) => {
                     setConfirmPassword(e.target.value);
+                    if (confirmPasswordError) setConfirmPasswordError(null);
                     if (formError) setFormError(null);
                   }}
-                  required
-                  placeholder="Nhập lại mật khẩu"
-                  className="w-full h-11 px-3.5 pr-11 text-[13.5px] font-medium text-[#24312B] bg-white rounded-xl border border-[#DCE5DF] outline-none focus:border-[#276749] focus:ring-1 focus:ring-[#276749] transition-all"
+                  onBlur={() =>
+                    setConfirmPasswordError(validateConfirmPassword(confirmPassword, password))
+                  }
+                  className={`w-full h-11 px-3.5 pr-11 text-[13.5px] font-medium text-[#172b25] bg-[#f5faf7] focus:bg-white rounded-xl border outline-none transition-all ${
+                    confirmPasswordError
+                      ? "border-[#DC2626] focus:border-[#DC2626] focus:ring-1 focus:ring-[#DC2626]"
+                      : "border-[#dcefe4] focus:border-[#176b4b] focus:ring-1 focus:ring-[#176b4b]"
+                  }`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowConfirm(!showConfirm)}
-                  className="absolute right-3.5 p-1 text-[#69766F] hover:text-[#24312B] transition-colors"
+                  className="absolute right-3.5 p-1 text-[#68766f] hover:text-[#172b25] transition-colors"
                   aria-label={showConfirm ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                 >
                   {showConfirm ? <EyeClosedIcon /> : <EyeOpenIcon />}
                 </button>
               </div>
+              {confirmPasswordError && (
+                <p className="text-[12px] font-medium text-[#DC2626]">
+                  {confirmPasswordError}
+                </p>
+              )}
             </div>
 
             {/* Terms checkbox */}
@@ -330,38 +418,37 @@ export default function SignUpPage({
                 type="checkbox"
                 checked={agreeTerms}
                 onChange={(e) => setAgreeTerms(e.target.checked)}
-                className="w-4 h-4 rounded border-[#DCE5DF] text-[#276749] focus:ring-[#276749] accent-[#276749]"
+                className="w-4 h-4 rounded border-[#dcefe4] text-[#176b4b] focus:ring-[#176b4b] accent-[#176b4b]"
               />
-              <label htmlFor="terms" className="text-[12px] text-[#69766F]">
+              <label htmlFor="terms" className="text-[12.5px] text-[#68766f]">
                 Tôi đồng ý với{" "}
-                <a href="#" className="text-[#276749] font-medium hover:underline">
+                <a href="#" className="text-[#176b4b] font-semibold hover:underline">
                   Điều khoản sử dụng
                 </a>{" "}
                 và{" "}
-                <a href="#" className="text-[#276749] font-medium hover:underline">
+                <a href="#" className="text-[#176b4b] font-semibold hover:underline">
                   Chính sách bảo mật
                 </a>
               </label>
             </div>
 
             {/* Submit Button */}
-            <Button
+            <button
               type="submit"
-              variant="primary"
-              size="lg"
-              className="w-full justify-center mt-2"
-              disabled={!agreeTerms}
+              disabled={!agreeTerms || isSubmitting}
+              className="w-full h-11 rounded-xl bg-[#176b4b] hover:bg-[#14583e] disabled:opacity-60 text-white text-[14px] font-semibold transition-colors mt-1"
             >
-              Đăng ký tài khoản
-            </Button>
+              {isSubmitting ? "Đang xử lý..." : "Đăng ký tài khoản"}
+            </button>
           </form>
 
           {/* Login Footer */}
-          <p className="text-center text-[13px] text-[#69766F] pt-1">
+          <p className="text-center text-[13px] text-[#68766f] pt-1">
             Đã có tài khoản?{" "}
             <button
+              type="button"
               onClick={onLogin}
-              className="font-semibold text-[#276749] hover:underline"
+              className="font-semibold text-[#176b4b] hover:underline"
             >
               Đăng nhập
             </button>

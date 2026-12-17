@@ -4,7 +4,6 @@ import LandingPage from "./pages/LandingPage";
 import LoginPage from "./LoginPage";
 import SignUpPage from "./SignUpPage";
 import DashboardPage from "./DashboardPage";
-import StudioPage from "./StudioPage";
 import AnalyzingPage from "./AnalyzingPage";
 import ReportPage from "./ReportPage";
 import HistoryPage from "./HistoryPage";
@@ -70,7 +69,6 @@ function AppRoutes() {
     }
     const destinationMap: Record<string, string> = {
       dashboard: userRole === "admin" ? "/admin/dashboard" : "/dashboard",
-      studio: "/studio",
       upload: "/upload",
       history: "/history",
       settings: "/settings",
@@ -134,18 +132,14 @@ function AppRoutes() {
         }
       />
       <Route
-        path="/studio"
-        element={
-          <StudentRoute>
-            <StudioPage onNav={handleNav} onAnalyze={() => navigate("/analyzing")} userRole="student" />
-          </StudentRoute>
-        }
-      />
-      <Route
         path="/upload"
         element={
           <StudentRoute>
-            <UploadPage onNav={handleNav} onAnalyze={() => navigate("/analyzing")} userRole="student" />
+            <UploadPage
+              onNav={handleNav}
+              onAnalyze={(id) => navigate(id ? `/analyzing?id=${id}` : "/analyzing")}
+              userRole="student"
+            />
           </StudentRoute>
         }
       />
