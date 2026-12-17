@@ -1,7 +1,8 @@
 import { apiClient, API_BASE_URL } from "./apiClient";
 import { AuthUser, UserRole } from "../types";
 
-const IS_DEMO_MODE = import.meta.env.VITE_DEMO_MODE === "true";
+const IS_DEMO_MODE =
+  import.meta.env.VITE_DEMO_MODE === "true" || !import.meta.env.VITE_API_BASE_URL;
 
 export interface BackendUserResponse {
   id: number | string;
